@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AdPulse AI — JioHotstar Ad Fatigue Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --red: #E5001A;
+    --red-dark: #b0001a;
+    --red-light: #fff0f1;
+    --red-border: #f7c1c8;
+    --amber: #BA7517;
+    --amber-light: #fdf4e6;
+    --amber-border: #FAC775;
+    --green: #3B6D11;
+    --green-light: #EAF3DE;
+    --green-border: #C0DD97;
+    --blue: #185FA5;
+    --blue-light: #e8f2fc;
+    --blue-border: #B5D4F4;
+    --teal: #0F6E56;
+    --teal-light: #e7f8f2;
+    --teal-border: #9FE1CB;
+    --purple: #534AB7;
+    --purple-light: #EEEDFE;
+    --purple-border: #CECBF6;
+    --bg: #ffffff;
+    --bg2: #f7f7f6;
+    --bg3: #f0eeeb;
+    --text: #1a1a18;
+    --text2: #5a5a57;
+    --text3: #8a8a86;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.2);
+    --radius: 10px;
+    --radius-lg: 14px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; }
+  .main { margin-left: 220px; flex: 1; min-height: 100vh; }
+  .topbar { background: var(--bg); border-bottom: 1px solid var(--border); padding: 0 28px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 90; }
+  .content { padding: 28px; max-width: 1100px; }
+
+  /* Sidebar */
+  .sidebar-logo { padding: 20px 18px 16px; border-bottom: 1px solid var(--border); }
+  .logo-mark { width: 34px; height: 34px; background: var(--red); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 8px; }
+  .logo-name { font-size: 15px; font-weight: 600; color: var(--text); letter-spacing: -0.3px; }
+  .logo-tag { font-size: 10px; color: var(--text3); margin-top: 1px; }
+  .sidebar-nav { padding: 12px 10px; flex: 1; }
+  .nav-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text3); padding: 0 8px; margin: 12px 0 4px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--text2); font-size: 13px; font-weight: 450; transition: all 0.15s; margin-bottom: 2px; }
+  .nav-item:hover { background: var(--bg2); color: var(--text); }
+  .nav-item.active { background: var(--red-light); color: var(--red); font-weight: 500; }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .sidebar-footer { padding: 14px 18px; border-top: 1px solid var(--border); }
+  .live-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--green); background: var(--green-light); border: 1px solid var(--green-border); border-radius: 20px; padding: 3px 9px; }
+  .live-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* Topbar */
+  .topbar-title { font-size: 15px; font-weight: 500; }
+  .topbar-meta { font-size: 12px; color: var(--text3); }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .content-filter { font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; outline: none; }
+  .content-filter:focus { border-color: var(--red); }
+
+  /* Pages */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Section header */
+  .section-header { margin-bottom: 20px; }
+  .section-title { font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .section-sub { font-size: 13px; color: var(--text3); }
+
+  /* KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .kpi-card { background: var(--bg2); border-radius: var(--radius); padding: 16px 18px; }
+  .kpi-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .kpi-value { font-size: 24px; font-weight: 600; color: var(--text); line-height: 1; }
+  .kpi-value.red { color: var(--red); }
+  .kpi-value.amber { color: var(--amber); }
+  .kpi-delta { font-size: 11px; color: var(--text3); margin-top: 5px; display: flex; align-items: center; gap: 3px; }
+  .kpi-delta.up { color: var(--green); }
+  .kpi-delta.dn { color: var(--red); }
+
+  /* Chart grid */
+  .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .chart-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow); }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-head { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+  .chart-sub { font-size: 11px; color: var(--text3); margin-bottom: 14px; }
+  .chart-wrap { position: relative; }
+
+  /* Insight cards */
+  .insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .insight-card { border-radius: var(--radius-lg); padding: 16px 18px; border: 1px solid; }
+  .insight-card.red { background: var(--red-light); border-color: var(--red-border); }
+  .insight-card.amber { background: var(--amber-light); border-color: var(--amber-border); }
+  .insight-card.teal { background: var(--teal-light); border-color: var(--teal-border); }
+  .insight-card.blue { background: var(--blue-light); border-color: var(--blue-border); }
+  .insight-icon { font-size: 20px; margin-bottom: 8px; }
+  .insight-title { font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+  .insight-card.red .insight-title { color: #7a1020; }
+  .insight-card.amber .insight-title { color: #854F0B; }
+  .insight-card.teal .insight-title { color: var(--teal); }
+  .insight-card.blue .insight-title { color: var(--blue); }
+  .insight-body { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  /* Table */
+  .table-wrap { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); }
+  .table-filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .table-filter { font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; outline: none; }
+  .table-filter:focus { border-color: var(--red); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; padding: 10px 14px; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.4px; font-weight: 500; background: var(--bg2); border-bottom: 1px solid var(--border); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg2); }
+  .risk-pill { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .risk-high { background: #FCEBEB; color: #791F1F; border: 1px solid #F09595; }
+  .risk-medium { background: #FAEEDA; color: #854F0B; border: 1px solid #FAC775; }
+  .risk-low { background: #EAF3DE; color: #3B6D11; border: 1px solid #C0DD97; }
+  .score-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .score-bar { flex: 1; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; min-width: 60px; }
+  .score-fill { height: 100%; border-radius: 3px; }
+  .table-count { font-size: 11px; color: var(--text3); margin-top: 8px; text-align: right; }
+
+  /* Engine */
+  .engine-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .engine-panel { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow); }
+  .hero-demo-banner { background: var(--red-light); border: 1px solid var(--red-border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 20px; }
+  .hero-demo-title { font-size: 12px; font-weight: 600; color: #7a1020; margin-bottom: 4px; }
+  .hero-demo-meta { font-size: 12px; color: #A32D2D; line-height: 1.8; }
+  .hero-demo-btn { margin-top: 8px; padding: 5px 12px; font-size: 11px; background: var(--red); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; }
+  .hero-demo-btn:hover { background: var(--red-dark); }
+  .field-group { margin-bottom: 14px; }
+  .field-label { font-size: 12px; color: var(--text2); margin-bottom: 5px; display: flex; justify-content: space-between; }
+  .field-val { font-weight: 600; color: var(--text); }
+  input[type=range] { width: 100%; accent-color: var(--red); cursor: pointer; }
+  select.engine-select { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); cursor: pointer; outline: none; }
+  select.engine-select:focus { border-color: var(--red); }
+  .result-card { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px 20px; text-align: center; background: var(--bg); }
+  .big-score { font-size: 64px; font-weight: 700; line-height: 1; letter-spacing: -2px; }
+  .score-risk-label { font-size: 13px; font-weight: 500; margin-top: 6px; }
+  .contrib-list { margin-top: 18px; text-align: left; }
+  .contrib-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text3); margin-bottom: 10px; }
+  .contrib-row { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; gap: 8px; }
+  .contrib-row:last-child { border-bottom: none; }
+  .contrib-name { flex: 1; color: var(--text2); }
+  .contrib-bar-wrap { width: 70px; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .contrib-bar-fill { height: 100%; background: var(--red); border-radius: 3px; transition: width 0.4s ease; }
+  .contrib-pct { min-width: 30px; text-align: right; font-weight: 500; color: var(--text); }
+  .rec-box { border-radius: var(--radius); padding: 14px 16px; margin-top: 14px; border-left: 3px solid; border-top: 1px solid; border-right: 1px solid; border-bottom: 1px solid; text-align: left; }
+  .rec-box.low { border-left-color: var(--green); border-top-color: var(--green-border); border-right-color: var(--green-border); border-bottom-color: var(--green-border); background: var(--green-light); }
+  .rec-box.medium { border-left-color: var(--amber); border-top-color: var(--amber-border); border-right-color: var(--amber-border); border-bottom-color: var(--amber-border); background: var(--amber-light); }
+  .rec-box.high { border-left-color: var(--red); border-top-color: var(--red-border); border-right-color: var(--red-border); border-bottom-color: var(--red-border); background: var(--red-light); }
+  .rec-tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .rec-box.low .rec-tag { color: var(--green); }
+  .rec-box.medium .rec-tag { color: var(--amber); }
+  .rec-box.high .rec-tag { color: var(--red); }
+  .rec-items { font-size: 12px; color: var(--text2); line-height: 2; }
+
+  /* Simulator */
+  .sim-layout { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+  .sim-inputs { background: var(--bg2); border-radius: var(--radius-lg); padding: 20px; }
+  .sim-results-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .sim-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-align: center; box-shadow: var(--shadow); }
+  .sim-val { font-size: 22px; font-weight: 600; color: var(--red); }
+  .sim-lbl { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .biz-banner { background: var(--bg2); border-radius: var(--radius-lg); padding: 20px; text-align: center; }
+  .biz-annual { font-size: 28px; font-weight: 700; color: var(--red); }
+  .biz-annual-lbl { font-size: 12px; color: var(--text3); margin-top: 3px; }
+  .biz-metrics { display: flex; justify-content: center; gap: 28px; margin-top: 18px; flex-wrap: wrap; }
+  .biz-metric { text-align: center; }
+  .biz-metric-arrow { font-size: 15px; font-weight: 700; color: var(--red); }
+  .biz-metric-lbl { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Insights page */
+  .insight-feed { display: flex; flex-direction: column; gap: 14px; margin-bottom: 24px; }
+  .insight-row { display: flex; align-items: flex-start; gap: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; background: var(--bg); box-shadow: var(--shadow); }
+  .insight-accent { width: 4px; border-radius: 2px; flex-shrink: 0; align-self: stretch; }
+  .insight-row-title { font-size: 13px; font-weight: 500; margin-bottom: 5px; }
+  .insight-row-body { font-size: 12px; color: var(--text2); line-height: 1.7; }
+  .bottom-line { background: var(--bg2); border-radius: var(--radius-lg); padding: 28px; text-align: center; }
+  .bl-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+  .bl-body { font-size: 13px; color: var(--text2); max-width: 520px; margin: 0 auto 20px; line-height: 1.7; }
+  .flow-steps { display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .flow-step { text-align: center; }
+  .flow-step-name { font-size: 14px; font-weight: 600; }
+  .flow-step-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .flow-arrow { color: var(--text3); font-size: 18px; }
+
+  /* Divider */
+  .divider { border-top: 1px solid var(--border); margin: 24px 0; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .sidebar { width: 60px; }
+    .sidebar .logo-name, .sidebar .logo-tag, .sidebar .nav-label, .nav-item span, .sidebar-footer .live-badge span { display: none; }
+    .logo-mark { margin-bottom: 0; }
+    .main { margin-left: 60px; }
+    .nav-item { justify-content: center; padding: 10px; }
+    .chart-grid { grid-template-columns: 1fr; }
+    .engine-layout, .sim-layout { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .content { padding: 16px; }
+    .chart-grid { grid-template-columns: 1fr; }
+    .sim-results-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">AP</div>
+      <div class="logo-name">AdPulse AI</div>
+      <div class="logo-tag">JioHotstar Analytics</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-label">Platform</div>
+      <div class="nav-item active" onclick="goTo('dashboard',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Dashboard</span>
+      </div>
+      <div class="nav-item" onclick="goTo('viewers',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Viewer Analysis</span>
+      </div>
+      <div class="nav-label">Tools</div>
+      <div class="nav-item" onclick="goTo('engine',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+        <span>Fatigue Engine</span>
+      </div>
+      <div class="nav-item" onclick="goTo('simulator',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Impact Simulator</span>
+      </div>
+      <div class="nav-item" onclick="goTo('insights',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>Insights</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="live-badge">
+        <span class="live-dot"></span>
+        <span>Live</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbar-title">Platform Overview</div>
+        <div class="topbar-meta">IPL Season 2025 · Updated 2 min ago</div>
+      </div>
+      <div class="topbar-right">
+        <select class="content-filter" id="global-filter">
+          <option value="all">All Content</option>
+          <option value="IPL">IPL</option>
+          <option value="Movie">Movies</option>
+          <option value="TV Show">TV Shows</option>
+          <option value="Sports">Sports</option>
+          <option value="Kids">Kids</option>
+          <option value="Anime">Anime</option>
+          <option value="Reality Show">Reality Show</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div id="page-dashboard" class="page active">
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Active Viewers</div><div class="kpi-value" id="k-viewers">84,230</div><div class="kpi-delta up">↑ +12% vs last week</div></div>
+          <div class="kpi-card"><div class="kpi-label">Avg Fatigue Score</div><div class="kpi-value red" id="k-fatigue">62.4</div><div class="kpi-delta dn">↑ +8 pts vs last session</div></div>
+          <div class="kpi-card"><div class="kpi-label">High-Risk Viewers</div><div class="kpi-value red" id="k-highrisk">18,230</div><div class="kpi-delta dn">⚠ 21.6% of total</div></div>
+          <div class="kpi-card"><div class="kpi-label">Revenue at Risk</div><div class="kpi-value amber" id="k-revenue">₹2.4Cr</div><div class="kpi-delta dn">↓ Estimated monthly</div></div>
+          <div class="kpi-card"><div class="kpi-label">Avg Session</div><div class="kpi-value" id="k-session">48m</div><div class="kpi-delta">vs 61m benchmark</div></div>
+          <div class="kpi-card"><div class="kpi-label">Ad Completion</div><div class="kpi-value amber" id="k-completion">54%</div><div class="kpi-delta dn">↓ –9% vs last month</div></div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="chart-card">
+            <div class="chart-head">Fatigue Score Distribution</div>
+            <div class="chart-sub">Viewers bucketed by fatigue band</div>
+            <div class="chart-wrap" style="height:200px"><canvas id="c-distrib" role="img" aria-label="Fatigue score distribution: Low 320, Medium 480, High 200 viewers"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head">Viewer Drop-off by Ad Count</div>
+            <div class="chart-sub">Session exit rate as ad count increases</div>
+            <div class="chart-wrap" style="height:200px"><canvas id="c-dropoff" role="img" aria-label="Drop-off accelerates after 8 ads per session"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head">Most Overexposed Creatives</div>
+            <div class="chart-sub">Average repeats per session this window</div>
+            <div class="chart-wrap" style="height:220px"><canvas id="c-repeats" role="img" aria-label="Dream11 is most repeated at 8.3x average per session"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head">Fatigue by Content Type</div>
+            <div class="chart-sub">Average score vs completion rate</div>
+            <div class="chart-wrap" style="height:220px"><canvas id="c-radar" role="img" aria-label="IPL has highest fatigue score, Kids has lowest"></canvas></div>
+          </div>
+        </div>
+
+        <div class="insight-grid">
+          <div class="insight-card red">
+            <div class="insight-icon">🔥</div>
+            <div class="insight-title">IPL Drop-off Alert</div>
+            <div class="insight-body">IPL viewers seeing the same creative 5+ times show 27% higher drop-off. 14,200 viewers currently in this state.</div>
+          </div>
+          <div class="insight-card amber">
+            <div class="insight-icon">⏱</div>
+            <div class="insight-title">Session Length Risk</div>
+            <div class="insight-body">High-fatigue users account for 18% of total watch-time loss. Sessions over 60 min see 3× more ad-skip events.</div>
+          </div>
+          <div class="insight-card teal">
+            <div class="insight-icon">📈</div>
+            <div class="insight-title">Intervention Opportunity</div>
+            <div class="insight-body">Reducing repeat exposure by 20% could improve completion rates by 8–12%, recovering ₹0.8Cr monthly.</div>
+          </div>
+          <div class="insight-card blue">
+            <div class="insight-icon">🔄</div>
+            <div class="insight-title">Creative Rotation Lag</div>
+            <div class="insight-body">Only 3 creative variants rotating across top-5 advertiser slots. Fatigue accelerates when variants &lt; 5 per campaign.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEWERS -->
+      <div id="page-viewers" class="page">
+        <div class="section-header">
+          <div class="section-title">Viewer Fatigue Table</div>
+          <div class="section-sub">1,000 active viewers · Sorted by fatigue score · Real-time</div>
+        </div>
+        <div class="table-filters">
+          <select class="table-filter" id="tbl-risk" onchange="renderTable()">
+            <option value="all">All Risk Levels</option>
+            <option value="High">High Risk</option>
+            <option value="Medium">Medium Risk</option>
+            <option value="Low">Low Risk</option>
+          </select>
+          <select class="table-filter" id="tbl-ct" onchange="renderTable()">
+            <option value="all">All Content</option>
+            <option value="IPL">IPL</option>
+            <option value="Movie">Movie</option>
+            <option value="TV Show">TV Show</option>
+            <option value="Sports">Sports</option>
+            <option value="Kids">Kids</option>
+            <option value="Anime">Anime</option>
+            <option value="Reality Show">Reality Show</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Viewer ID</th>
+                <th>Content Type</th>
+                <th>Session</th>
+                <th>Ads Seen</th>
+                <th>Repeats</th>
+                <th>Completion</th>
+                <th style="min-width:140px">Fatigue Score</th>
+                <th>Risk Level</th>
+              </tr>
+            </thead>
+            <tbody id="viewer-tbody"></tbody>
+          </table>
+        </div>
+        <div class="table-count" id="table-count"></div>
+      </div>
+
+      <!-- ENGINE -->
+      <div id="page-engine" class="page">
+        <div class="section-header">
+          <div class="section-title">Fatigue Score Engine</div>
+          <div class="section-sub">Adjust parameters to calculate real-time viewer fatigue</div>
+        </div>
+        <div class="engine-layout">
+          <div>
+            <div class="hero-demo-banner">
+              <div class="hero-demo-title">🎬 Hero Demo: IPL Viewer in Distress</div>
+              <div class="hero-demo-meta">Session: 75 min · Ads: 14 · Repeats: 8 · Completion: 42%</div>
+              <button class="hero-demo-btn" onclick="loadHero()">Load this scenario →</button>
+            </div>
+            <div class="engine-panel">
+              <div class="field-group">
+                <div class="field-label"><span>Session Duration (min)</span><span class="field-val" id="l-dur">48</span></div>
+                <input type="range" id="i-dur" min="5" max="180" step="1" value="48" oninput="calcFatigue()">
+              </div>
+              <div class="field-group">
+                <div class="field-label"><span>Total Ads Seen</span><span class="field-val" id="l-ads">8</span></div>
+                <input type="range" id="i-ads" min="1" max="30" step="1" value="8" oninput="calcFatigue()">
+              </div>
+              <div class="field-group">
+                <div class="field-label"><span>Repeat Ad Count</span><span class="field-val" id="l-rep">3</span></div>
+                <input type="range" id="i-rep" min="0" max="20" step="1" value="3" oninput="calcFatigue()">
+              </div>
+              <div class="field-group">
+                <div class="field-label"><span>Skip Rate (%)</span><span class="field-val" id="l-skip">30</span></div>
+                <input type="range" id="i-skip" min="0" max="100" step="1" value="30" oninput="calcFatigue()">
+              </div>
+              <div class="field-group">
+                <div class="field-label"><span>Completion Rate (%)</span><span class="field-val" id="l-comp">65</span></div>
+                <input type="range" id="i-comp" min="0" max="100" step="1" value="65" oninput="calcFatigue()">
+              </div>
+              <div class="field-group">
+                <div class="field-label"><span>Content Type</span></div>
+                <select class="engine-select" id="i-ctype" onchange="calcFatigue()">
+                  <option value="1.2">IPL (×1.2 multiplier)</option>
+                  <option value="1.1">Sports (×1.1)</option>
+                  <option value="1.0" selected>Movie (×1.0)</option>
+                  <option value="0.95">TV Show (×0.95)</option>
+                  <option value="0.9">Reality Show (×0.9)</option>
+                  <option value="0.85">Anime (×0.85)</option>
+                  <option value="0.75">Kids (×0.75)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="result-card">
+              <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3);margin-bottom:4px">Fatigue Score</div>
+              <div class="big-score" id="big-score">38</div>
+              <div class="score-risk-label" id="risk-label">Medium Risk</div>
+              <div class="contrib-list">
+                <div class="contrib-label">Score breakdown</div>
+                <div class="contrib-row"><span class="contrib-name">Repeat exposure (40%)</span><div class="contrib-bar-wrap"><div class="contrib-bar-fill" id="b-rep" style="width:0%"></div></div><span class="contrib-pct" id="p-rep">0</span></div>
+                <div class="contrib-row"><span class="contrib-name">Session length (25%)</span><div class="contrib-bar-wrap"><div class="contrib-bar-fill" id="b-ses" style="width:0%"></div></div><span class="contrib-pct" id="p-ses">0</span></div>
+                <div class="contrib-row"><span class="contrib-name">Skip rate (20%)</span><div class="contrib-bar-wrap"><div class="contrib-bar-fill" id="b-skip" style="width:0%"></div></div><span class="contrib-pct" id="p-skip">0</span></div>
+                <div class="contrib-row"><span class="contrib-name">Completion decline (15%)</span><div class="contrib-bar-wrap"><div class="contrib-bar-fill" id="b-compl" style="width:0%"></div></div><span class="contrib-pct" id="p-compl">0</span></div>
+              </div>
+              <div id="rec-section"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIMULATOR -->
+      <div id="page-simulator" class="page">
+        <div class="section-header">
+          <div class="section-title">Advertiser Impact Simulator</div>
+          <div class="section-sub">Quantify the business case for reducing ad fatigue</div>
+        </div>
+        <div class="sim-layout">
+          <div class="sim-inputs">
+            <div style="font-size:13px;font-weight:500;margin-bottom:16px">Input Parameters</div>
+            <div class="field-group"><div class="field-label"><span>Monthly Viewers (M)</span><span class="field-val" id="sl-v">12</span></div><input type="range" id="si-v" min="1" max="50" step="1" value="12" oninput="calcImpact()"></div>
+            <div class="field-group"><div class="field-label"><span>Current Completion Rate (%)</span><span class="field-val" id="sl-cr">54</span></div><input type="range" id="si-cr" min="10" max="100" step="1" value="54" oninput="calcImpact()"></div>
+            <div class="field-group"><div class="field-label"><span>Fatigue Reduction Target (%)</span><span class="field-val" id="sl-red">20</span></div><input type="range" id="si-red" min="5" max="50" step="1" value="20" oninput="calcImpact()"></div>
+            <div class="field-group"><div class="field-label"><span>Average CPM (₹)</span><span class="field-val" id="sl-cpm">180</span></div><input type="range" id="si-cpm" min="50" max="500" step="10" value="180" oninput="calcImpact()"></div>
+            <div class="field-group"><div class="field-label"><span>Avg Session Duration (min)</span><span class="field-val" id="sl-dur">48</span></div><input type="range" id="si-dur" min="10" max="120" step="1" value="48" oninput="calcImpact()"></div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:500;margin-bottom:14px">Projected Business Impact</div>
+            <div class="sim-results-grid">
+              <div class="sim-card"><div class="sim-val" id="r-rev">₹3.9Cr</div><div class="sim-lbl">Monthly Revenue Retained</div></div>
+              <div class="sim-card"><div class="sim-val" id="r-watch">+8.4M hrs</div><div class="sim-lbl">Additional Watch Time</div></div>
+              <div class="sim-card"><div class="sim-val" id="r-cr">+5.4%</div><div class="sim-lbl">Improved Completion Rate</div></div>
+              <div class="sim-card"><div class="sim-val" id="r-eff">+18%</div><div class="sim-lbl">Advertiser Efficiency Gain</div></div>
+            </div>
+            <div class="biz-banner">
+              <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--text3);margin-bottom:4px">Annualised Projection</div>
+              <div class="biz-annual" id="r-annual">₹46.8Cr</div>
+              <div class="biz-annual-lbl">Potential revenue uplift at target fatigue reduction</div>
+            </div>
+            <div style="margin-top:16px;background:var(--bg2);border-radius:var(--radius-lg);padding:18px;font-size:12px;color:var(--text2);line-height:1.7;text-align:center">
+              If JioHotstar can identify and intervene for high-fatigue viewers, the platform may improve engagement quality while delivering higher-value impressions for advertisers.
+              <div class="biz-metrics">
+                <div class="biz-metric"><div class="biz-metric-arrow">↑</div><div class="biz-metric-lbl">Viewer Experience</div></div>
+                <div class="biz-metric"><div class="biz-metric-arrow">↑</div><div class="biz-metric-lbl">Watch Time</div></div>
+                <div class="biz-metric"><div class="biz-metric-arrow">↑</div><div class="biz-metric-lbl">Advertiser ROI</div></div>
+                <div class="biz-metric"><div class="biz-metric-arrow">↑</div><div class="biz-metric-lbl">Revenue Efficiency</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INSIGHTS -->
+      <div id="page-insights" class="page">
+        <div class="section-header">
+          <div class="section-title">Executive Insights</div>
+          <div class="section-sub">AI-generated platform intelligence · Updated every 15 minutes</div>
+        </div>
+        <div class="insight-feed">
+          <div class="insight-row">
+            <div class="insight-accent" style="background:var(--red)"></div>
+            <div>
+              <div class="insight-row-title">Critical: IPL Creative Overexposure</div>
+              <div class="insight-row-body">IPL viewers exposed to the same creative more than 5 times show a 27% higher drop-off probability. Currently 14,200 viewers are in this state. Rotating to variant creatives could retain an estimated 3,800 sessions this week.</div>
+            </div>
+          </div>
+          <div class="insight-row">
+            <div class="insight-accent" style="background:var(--amber)"></div>
+            <div>
+              <div class="insight-row-title">Watch-time Loss Attributed to High Fatigue</div>
+              <div class="insight-row-body">High-fatigue users account for 18% of total watch-time loss. These viewers exit on average 22 minutes earlier than low-fatigue peers — translating to approximately ₹1.2Cr in missed premium inventory per month.</div>
+            </div>
+          </div>
+          <div class="insight-row">
+            <div class="insight-accent" style="background:var(--green)"></div>
+            <div>
+              <div class="insight-row-title">Completion Rate Recovery Opportunity</div>
+              <div class="insight-row-body">Reducing repeat exposure by 20% could improve completion rates by 8–12%. At current CPM levels, this represents a ₹3.9Cr monthly revenue recovery. The intervention requires smarter rotation logic, not additional inventory.</div>
+            </div>
+          </div>
+          <div class="insight-row">
+            <div class="insight-accent" style="background:var(--blue)"></div>
+            <div>
+              <div class="insight-row-title">Kids and Anime Segments Are Healthiest</div>
+              <div class="insight-row-body">Kids and Anime content shows the lowest fatigue scores (avg 34 and 38 respectively), while IPL leads at 71. Shorter, more diverse ad sets in these categories create a natural control group — their ad delivery model should inform IPL strategy.</div>
+            </div>
+          </div>
+          <div class="insight-row">
+            <div class="insight-accent" style="background:var(--purple)"></div>
+            <div>
+              <div class="insight-row-title">Interactive Ads for High-Fatigue Segments</div>
+              <div class="insight-row-body">For viewers scoring 70+, inserting one interactive ad (poll, quiz, or gamified format) per session shows a 15% engagement recovery rate in pilot data from comparable OTT platforms. Deployable within existing ad-serving infrastructure with minimal integration cost.</div>
+            </div>
+          </div>
+        </div>
+        <div class="bottom-line">
+          <div class="bl-title">The Bottom Line</div>
+          <div class="bl-body">AdPulse AI turns an invisible problem — viewer irritation — into a measurable, actionable signal. Every fatigue point reduced is a viewer retained, a completion earned, and an impression delivered at full value.</div>
+          <div class="flow-steps">
+            <div class="flow-step"><div class="flow-step-name" style="color:var(--red)">Problem</div><div class="flow-step-sub">Ad Fatigue & Drop-off</div></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step"><div class="flow-step-name" style="color:var(--amber)">Measurement</div><div class="flow-step-sub">Fatigue Score Engine</div></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step"><div class="flow-step-name" style="color:var(--blue)">Insight</div><div class="flow-step-sub">Risk Identification</div></div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-step"><div class="flow-step-name" style="color:var(--green)">Action</div><div class="flow-step-sub">Smarter Delivery</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+// ── Navigation ──────────────────────────────────────────────────
+const pageTitles = { dashboard:'Platform Overview', viewers:'Viewer Fatigue Table', engine:'Fatigue Score Engine', simulator:'Advertiser Impact Simulator', insights:'Executive Insights' };
+function goTo(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(el) el.classList.add('active');
+  document.getElementById('topbar-title').textContent = pageTitles[id];
+  if(id==='dashboard' && !window._chartsBuilt){ buildCharts(); window._chartsBuilt=true; }
+}
+
+// ── Mock Data ───────────────────────────────────────────────────
+const CT = ['IPL','Movie','TV Show','Sports','Kids','Anime','Reality Show'];
+const CTM = {IPL:1.2,Sports:1.1,Movie:1.0,'TV Show':0.95,'Reality Show':0.9,Anime:0.85,Kids:0.75};
+
+function rnd(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+
+const VIEWERS = Array.from({length:1000},(_,i)=>{
+  const ct = CT[rnd(0,CT.length-1)];
+  const dur = rnd(20,120);
+  const ads = rnd(3,20);
+  const rep = rnd(0, Math.min(ads,10));
+  const skip = rnd(0,80);
+  const comp = rnd(20,95);
+  const repS = Math.min((rep/Math.max(ads,1))*100, 100);
+  const durS = Math.min((dur/180)*100, 100);
+  const raw = (repS*0.4 + durS*0.25 + skip*0.2 + Math.max(0,100-comp)*0.15) * CTM[ct];
+  const score = Math.min(100, Math.max(0, Math.round(raw)));
+  const risk = score>=71?'High':score>=31?'Medium':'Low';
+  return {id:101+i, ct, dur, ads, rep, skip, comp, score, risk};
+});
+
+// ── Table ────────────────────────────────────────────────────────
+function renderTable(){
+  const rf = document.getElementById('tbl-risk').value;
+  const cf = document.getElementById('tbl-ct').value;
+  let data = VIEWERS.filter(v=>(rf==='all'||v.risk===rf)&&(cf==='all'||v.ct===cf));
+  data.sort((a,b)=>b.score-a.score);
+  const show = data.slice(0,60);
+  const col = s => s>=71?'#E24B4A':s>=31?'#BA7517':'#639922';
+  document.getElementById('viewer-tbody').innerHTML = show.map(v=>`<tr>
+    <td style="font-weight:500">#${v.id}</td>
+    <td>${v.ct}</td>
+    <td>${v.dur}m</td>
+    <td>${v.ads}</td>
+    <td>${v.rep}</td>
+    <td>${v.comp}%</td>
+    <td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill" style="width:${v.score}%;background:${col(v.score)}"></div></div><span style="font-size:12px;font-weight:600;color:${col(v.score)};min-width:26px">${v.score}</span></div></td>
+    <td><span class="risk-pill risk-${v.risk.toLowerCase()}">${v.risk}</span></td>
+  </tr>`).join('');
+  document.getElementById('table-count').textContent = `Showing ${show.length} of ${data.length} viewers`;
+}
+
+// ── Charts ───────────────────────────────────────────────────────
+function buildCharts(){
+  const low  = VIEWERS.filter(v=>v.score<=30).length;
+  const med  = VIEWERS.filter(v=>v.score>30&&v.score<=70).length;
+  const high = VIEWERS.filter(v=>v.score>70).length;
+  const tc = '#888'; const gc = 'rgba(0,0,0,0.06)';
+
+  new Chart(document.getElementById('c-distrib'),{
+    type:'bar',
+    data:{labels:['Low (0–30)','Medium (31–70)','High (71–100)'],datasets:[{label:'Viewers',data:[low,med,high],backgroundColor:['#C0DD97','#FAC775','#F09595'],borderColor:['#639922','#BA7517','#E24B4A'],borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:gc},ticks:{color:tc,font:{size:11}}},y:{grid:{color:gc},ticks:{color:tc,font:{size:11}}}}}
+  });
+
+  new Chart(document.getElementById('c-dropoff'),{
+    type:'line',
+    data:{labels:['1–2','3–4','5–6','7–8','9–10','11–12','13–14','15+'],datasets:[{label:'Drop-off %',data:[4,7,11,19,31,48,62,79],borderColor:'#E5001A',backgroundColor:'rgba(229,0,26,0.06)',tension:0.4,fill:true,pointBackgroundColor:'#E5001A',pointRadius:4,pointHoverRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'Ads Seen',color:tc,font:{size:10}},grid:{color:gc},ticks:{color:tc,font:{size:10}}},y:{title:{display:true,text:'Drop-off %',color:tc,font:{size:10}},grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>v+'%'}}}}
+  });
+
+  new Chart(document.getElementById('c-repeats'),{
+    type:'bar',
+    data:{labels:["Dream11","Jio Fiber","Byju's","CRED","Myntra","Swiggy"],datasets:[{label:'Avg Repeats',data:[8.3,7.1,6.8,5.9,5.4,4.7],backgroundColor:'rgba(229,0,26,0.12)',borderColor:'#E5001A',borderWidth:1,borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:gc},ticks:{color:tc,font:{size:10}}},y:{grid:{color:gc},ticks:{color:tc,font:{size:11}}}}}
+  });
+
+  new Chart(document.getElementById('c-radar'),{
+    type:'radar',
+    data:{labels:['IPL','Movie','TV Show','Sports','Kids','Anime','Reality'],datasets:[
+      {label:'Completion %',data:[42,68,71,55,84,79,63],borderColor:'#185FA5',backgroundColor:'rgba(24,95,165,0.07)',pointBackgroundColor:'#185FA5',pointRadius:3},
+      {label:'Fatigue Score',data:[71,52,48,61,28,35,54],borderColor:'#E5001A',backgroundColor:'rgba(229,0,26,0.06)',pointBackgroundColor:'#E5001A',pointRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'bottom',labels:{font:{size:11},color:tc,boxWidth:10,padding:12}}},scales:{r:{grid:{color:gc},ticks:{color:tc,font:{size:9},backdropColor:'transparent'},pointLabels:{color:tc,font:{size:10}},suggestedMin:0,suggestedMax:100}}}
+  });
+}
+
+// ── Fatigue Engine ────────────────────────────────────────────────
+function calcFatigue(){
+  const dur  = parseInt(document.getElementById('i-dur').value);
+  const ads  = parseInt(document.getElementById('i-ads').value);
+  const rep  = parseInt(document.getElementById('i-rep').value);
+  const skip = parseInt(document.getElementById('i-skip').value);
+  const comp = parseInt(document.getElementById('i-comp').value);
+  const mult = parseFloat(document.getElementById('i-ctype').value);
+
+  document.getElementById('l-dur').textContent  = dur;
+  document.getElementById('l-ads').textContent  = ads;
+  document.getElementById('l-rep').textContent  = rep;
+  document.getElementById('l-skip').textContent = skip;
+  document.getElementById('l-comp').textContent = comp;
+
+  const repS  = Math.min((rep/Math.max(ads,1))*100, 100);
+  const durS  = Math.min((dur/180)*100, 100);
+  const repC  = repS  * 0.4;
+  const sesC  = durS  * 0.25;
+  const skipC = skip  * 0.2;
+  const complC= Math.max(0,100-comp) * 0.15;
+  const raw   = (repC + sesC + skipC + complC) * mult;
+  const score = Math.min(100, Math.max(0, Math.round(raw)));
+
+  const col   = score>=71?'#E5001A':score>=31?'#BA7517':'#639922';
+  const lbl   = score>=71?'High Risk — Intervene Now':score>=31?'Medium Risk — Optimise Delivery':'Low Risk — Continue Standard Delivery';
+
+  document.getElementById('big-score').textContent   = score;
+  document.getElementById('big-score').style.color   = col;
+  document.getElementById('risk-label').textContent  = lbl;
+  document.getElementById('risk-label').style.color  = col;
+
+  const bar=(id,pid,val,max)=>{ document.getElementById(id).style.width=Math.min((val/max)*100,100)+'%'; document.getElementById(pid).textContent=Math.round(val); };
+  bar('b-rep','p-rep',repC,40);
+  bar('b-ses','p-ses',sesC,25);
+  bar('b-skip','p-skip',skipC,20);
+  bar('b-compl','p-compl',complC,15);
+
+  let cls,tag,items;
+  if(score<31){
+    cls='low'; tag='✓ Continue Standard Delivery';
+    items='✓ Ad frequency is healthy<br>✓ Creative variety is adequate<br>✓ Monitor if session extends beyond 60 min';
+  } else if(score<=70){
+    cls='medium'; tag='⚠ Optimise Ad Delivery';
+    items='→ Reduce repeat exposure for this viewer<br>→ Rotate to fresh creative variants<br>→ Cap ad frequency at 3× per session';
+  } else {
+    cls='high'; tag='🚨 Intervene Now';
+    items='⚠ Switch to a different ad category immediately<br>⚠ Reduce ad frequency — insert content bumper<br>⚠ Consider one interactive / gamified ad format<br>⚠ Flag viewer for post-session analysis';
+  }
+  document.getElementById('rec-section').innerHTML=`<div class="rec-box ${cls}"><div class="rec-tag">${tag}</div><div class="rec-items">${items}</div></div>`;
+}
+
+function loadHero(){
+  document.getElementById('i-dur').value  = 75;
+  document.getElementById('i-ads').value  = 14;
+  document.getElementById('i-rep').value  = 8;
+  document.getElementById('i-skip').value = 58;
+  document.getElementById('i-comp').value = 42;
+  document.getElementById('i-ctype').value= '1.2';
+  calcFatigue();
+}
+
+// ── Impact Simulator ──────────────────────────────────────────────
+function calcImpact(){
+  const v   = parseInt(document.getElementById('si-v').value);
+  const cr  = parseInt(document.getElementById('si-cr').value);
+  const red = parseInt(document.getElementById('si-red').value);
+  const cpm = parseInt(document.getElementById('si-cpm').value);
+  const dur = parseInt(document.getElementById('si-dur').value);
+
+  document.getElementById('sl-v').textContent   = v;
+  document.getElementById('sl-cr').textContent  = cr;
+  document.getElementById('sl-red').textContent = red;
+  document.getElementById('sl-cpm').textContent = cpm;
+  document.getElementById('sl-dur').textContent = dur;
+
+  const crGain    = cr*(red/100)*0.27;
+  const watchHrs  = Math.round(v*1e6*(dur/60)*(red/100)*0.15/3600/1e6*10)/10;
+  const revRetain = Math.round(v*1e6*(cpm/1000)*(crGain/100)*0.3/1e7*10)/10;
+  const effGain   = Math.round(red*0.9);
+  const annual    = Math.round(revRetain*12*10)/10;
+
+  document.getElementById('r-rev').textContent   = '₹'+revRetain+'Cr';
+  document.getElementById('r-watch').textContent = '+'+watchHrs+'M hrs';
+  document.getElementById('r-cr').textContent    = '+'+Math.round(crGain*10)/10+'%';
+  document.getElementById('r-eff').textContent   = '+'+effGain+'%';
+  document.getElementById('r-annual').textContent= '₹'+annual+'Cr';
+}
+
+// ── Init ──────────────────────────────────────────────────────────
+buildCharts();
+renderTable();
+calcFatigue();
+calcImpact();
+</script>
+</body>
+</html>
